@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Xinghao IT Todo — Real-Time Workspace</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Xinghao IT" />
+  <link rel="manifest" id="pwa-manifest" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS Client (Real-Time) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-mesh-1: rgba(56, 189, 248, 0.22);
+      --bg-mesh-2: rgba(99, 102, 241, 0.22);
+      --bg-mesh-3: rgba(16, 185, 129, 0.16);
+      --bg-base: #f1f5f9;
+      --glass-bg: rgba(255, 255, 255, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.55);
+      --glass-shadow: 0 8px 32px rgba(15, 23, 42, 0.08);
+    }
+    html.dark {
+      --bg-mesh-1: rgba(14, 165, 233, 0.20);
+      --bg-mesh-2: rgba(99, 102, 241, 0.22);
+      --bg-mesh-3: rgba(16, 185, 129, 0.14);
+      --bg-base: #090d16;
+      --glass-bg: rgba(17, 24, 39, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.10);
+      --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.42);
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(at 10% 15%, var(--bg-mesh-1) 0px, transparent 50%),
+        radial-gradient(at 90% 10%, var(--bg-mesh-2) 0px, transparent 48%),
+        radial-gradient(at 50% 95%, var(--bg-mesh-3) 0px, transparent 52%);
+      background-attachment: fixed;
+      min-height: 100vh;
+    }
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+    .glass-subtle {
+      background: rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    html.dark .glass-subtle {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .avatar-stack > *:not(:first-child) {
+      margin-left: -0.5rem;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.65); }
+  </style>
+</head>
+<body class="text-slate-900 dark:text-slate-100 antialiased selection:bg-sky-500/30">
+
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5">
+
+    <!-- Header -->
+    <header class="glass rounded-2xl p-4 sm:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-500 via-indigo-500 to-emerald-400 flex items-center justify-center shadow-lg shadow-sky-500/25 shrink-0">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight">Xinghao IT</h1>
+              <span id="syncBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Mode Lokal
+              </span>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-400">Real-Time Team To-Do • Multi-assignee • PWA Ready</p>
+          </div>
+        </div>
+        <button id="themeToggle" class="lg:hidden glass-subtle p-2.5 rounded-xl hover:opacity-80 transition" title="Ganti Tema">
+          <span id="themeIconMobile">☀️</span>
+        </button>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnTeam" class="glass-subtle px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 hover:bg-white/60 dark:hover:bg-white/10 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>Tim (<span id="teamCountBadge">0</span>)</span>
+        </button>
+
+        <button id="btnInvite" class="glass-subtle px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 hover:bg-white/60 dark:hover:bg-white/10 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+          <span>Invite / Link</span>
+        </button>
+
+        <button id="btnInstall" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          <span>Install App</span>
+        </button>
+
+        <button id="themeToggleDesktop" class="hidden lg:flex glass-subtle p-2 rounded-xl hover:bg-white/60 dark:hover:bg-white/10 transition" title="Ganti Tema">
+          <span id="themeIconDesktop">☀️</span>
+        </button>
+
+        <button id="btnNewTask" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-lg shadow-sky-500/25 hover:opacity-95 active:scale-[0.98] transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>Tugas Baru</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Analytics KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="glass rounded-2xl p-4">
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-400">Total Tugas</p>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="kpiTotal" class="text-2xl font-bold tracking-tight">0</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-600 dark:text-slate-300">Workspace</span>
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-400">Sedang Dikerjakan</p>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="kpiProgress" class="text-2xl font-bold tracking-tight text-sky-600 dark:text-sky-400">0</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300">In Progress</span>
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-400">Selesai</p>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="kpiDone" class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">0</span>
+          <span id="kpiRate" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">0%</span>
+        </div>
+      </div>
+      <div class="glass rounded-2xl p-4">
+        <p class="text-xs font-medium text-slate-600 dark:text-slate-400">Prioritas Tinggi</p>
+        <div class="mt-1.5 flex items-baseline justify-between">
+          <span id="kpiHigh" class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400">0</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300">Urgent</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Toolbar -->
+    <section class="glass rounded-2xl p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-col md:flex-row gap-3">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+          <input id="searchInput" type="text" placeholder="Cari tugas, deskripsi, atau tag anggota..." class="w-full glass-subtle rounded-xl pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/50 placeholder:text-slate-400" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterStatus" class="glass-subtle rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/50 bg-transparent">
+            <option value="all" class="bg-white dark:bg-slate-900">Semua Status</option>
+            <option value="todo" class="bg-white dark:bg-slate-900">To Do</option>
+            <option value="in_progress" class="bg-white dark:bg-slate-900">In Progress</option>
+            <option value="done" class="bg-white dark:bg-slate-900">Done</option>
+          </select>
+
+          <select id="filterPriority" class="glass-subtle rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/50 bg-transparent">
+            <option value="all" class="bg-white dark:bg-slate-900">Semua Prioritas</option>
+            <option value="high" class="bg-white dark:bg-slate-900">High</option>
+            <option value="medium" class="bg-white dark:bg-slate-900">Medium</option>
+            <option value="low" class="bg-white dark:bg-slate-900">Low</option>
+          </select>
+
+          <div class="glass-subtle p-1 rounded-xl flex items-center gap-1">
+            <button id="viewList" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-sky-500 text-white shadow-sm">List</button>
+            <button id="viewBoard" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10">Board</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 overflow-x-auto pb-1">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0 mr-1">Filter Tim:</span>
+        <div id="memberFilterBar" class="flex items-center gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- Main Content -->
+    <main id="taskContainer" class="min-h-[320px]"></main>
+
+    <!-- Footer -->
+    <footer class="glass rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+      <div>
+        <strong class="text-slate-800 dark:text-slate-200">Xinghao IT Todo</strong> —
+        <span id="footerHint">Hubungkan Supabase di bagian atas kode agar sinkron real-time untuk 10 anggota tim.</span>
+      </div>
+      <div class="flex items-center gap-3 shrink-0">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Siap di-deploy ke Vercel
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL: New / Edit Task -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="glass rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 id="taskModalTitle" class="text-base font-bold">Buat Tugas Baru</h2>
+        <button onclick="closeModal('taskModal')" class="glass-subtle p-1.5 rounded-xl hover:opacity-80">✕</button>
+      </div>
+      <form id="taskForm" class="space-y-4">
+        <input type="hidden" id="editTaskId" />
+        <div>
+          <label class="block text-xs font-semibold mb-1">Judul Tugas</label>
+          <input id="taskTitle" required type="text" placeholder="Contoh: Perbaiki API login mobile" class="w-full glass-subtle rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/50" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Deskripsi</label>
+          <textarea id="taskDesc" rows="2" placeholder="Detail singkat atau catatan teknis..." class="w-full glass-subtle rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/50"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Status</label>
+            <select id="taskStatus" class="w-full glass-subtle rounded-xl px-3 py-2 text-xs font-medium bg-transparent">
+              <option value="todo" class="bg-white dark:bg-slate-900">To Do</option>
+              <option value="in_progress" class="bg-white dark:bg-slate-900">In Progress</option>
+              <option value="done" class="bg-white dark:bg-slate-900">Done</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Prioritas</label>
+            <select id="taskPriority" class="w-full glass-subtle rounded-xl px-3 py-2 text-xs font-medium bg-transparent">
+              <option value="low" class="bg-white dark:bg-slate-900">Low</option>
+              <option value="medium" selected class="bg-white dark:bg-slate-900">Medium</option>
+              <option value="high" class="bg-white dark:bg-slate-900">High</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Tenggat</label>
+            <input id="taskDue" type="date" class="w-full glass-subtle rounded-xl px-3 py-2 text-xs font-medium" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-2">Tag Anggota Tim (bisa pilih lebih dari 1)</label>
+          <div id="assigneePicker" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('taskModal')" class="glass-subtle px-4 py-2 rounded-xl text-xs font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-lg shadow-sky-500/25">Simpan Tugas</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Task Detail -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div id="detailModalContent" class="glass rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5"></div>
+  </div>
+
+  <!-- MODAL: Team Management -->
+  <div id="teamModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="glass rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">Anggota Tim Xinghao IT</h2>
+        <button onclick="closeModal('teamModal')" class="glass-subtle p-1.5 rounded-xl hover:opacity-80">✕</button>
+      </div>
+      <form id="addMemberForm" class="flex gap-2">
+        <input id="newMemberName" required type="text" placeholder="Nama anggota baru..." class="flex-1 glass-subtle rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/50" />
+        <input id="newMemberRole" type="text" placeholder="Role" class="w-24 glass-subtle rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/50" />
+        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500 text-white hover:bg-sky-600 transition">Tambah</button>
+      </form>
+      <div id="teamList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: Invite Link -->
+  <div id="inviteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="glass rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">Invite Anggota Tim</h2>
+        <button onclick="closeModal('inviteModal')" class="glass-subtle p-1.5 rounded-xl hover:opacity-80">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 dark:text-slate-400">Kirim link ini ke grup tim Xinghao IT. Saat Supabase sudah terhubung, semua orang yang membuka link ini otomatis melihat & mengubah data yang sama secara real-time.</p>
+      <div class="flex gap-2">
+        <input id="inviteUrlInput" readonly type="text" class="flex-1 glass-subtle rounded-xl px-3 py-2 text-xs" />
+        <button id="btnCopyInvite" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-500 text-white">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PWA Install Guide -->
+  <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="glass rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">Install Xinghao IT di HP</h2>
+        <button onclick="closeModal('installModal')" class="glass-subtle p-1.5 rounded-xl hover:opacity-80">✕</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+        <div class="glass-subtle rounded-2xl p-3.5 space-y-1.5">
+          <p class="font-bold text-emerald-600 dark:text-emerald-400">Android (Google Chrome)</p>
+          <p>Tap menu <strong>⋮</strong> di kanan atas → pilih <strong>Install app</strong> atau <strong>Add to Home screen</strong>.</p>
+        </div>
+        <div class="glass-subtle rounded-2xl p-3.5 space-y-1.5">
+          <p class="font-bold text-sky-600 dark:text-sky-400">iPhone / iPad (Safari)</p>
+          <p>Tap ikon <strong>Share (kotak dengan panah ke atas)</strong> → scroll lalu pilih <strong>Add to Home Screen</strong>.</p>
+        </div>
+      </div>
+      <button onclick="closeModal('installModal')" class="w-full py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-sky-500 to-indigo-500 text-white">Mengerti</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI SUPABASE (WAJIB DIISI AGAR REAL-TIME UNTUK 10 ORANG)
+    // =========================================================================
+    const SUPABASE_URL = 'https://jkhbmwfrfczylgvjrydz.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_TJhDh-s-MamC-x-jGATMNg_mf3rdRSJ';
+const WORKSPACE_ID = 'xinghao-it-main'; // Bisa diganti atau dari URL ?room=...
+
+const params = new URLSearchParams(location.search);
+const activeRoom = params.get('room') || WORKSPACE_ID;
+const isSupabaseConfigured =
+  SUPABASE_URL.startsWith('https://') &&
+  !SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
+  Boolean(SUPABASE_ANON_KEY) &&
+  SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY';
+
+
+    const sb = isSupabaseConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+    // ---------- Inline PWA Manifest & Service Worker ----------
+    (function setupPWA() {
+      const iconSvg = encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs><rect width="192" height="192" rx="44" fill="url(#g)"/><path d="M56 98l26 26 54-56" fill="none" stroke="white" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+      );
+      const manifest = {
+        name: "Xinghao IT Todo",
+        short_name: "Xinghao IT",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#090d16",
+        theme_color: "#0ea5e9",
+        icons: [{ src: `data:image/svg+xml,${iconSvg}`, sizes: "192x192", type: "image/svg+xml" }]
+      };
+      document.getElementById('pwa-manifest').href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        const swCode = `self.addEventListener('install', e => self.skipWaiting());self.addEventListener('activate', e => self.clients.claim());self.addEventListener('fetch', () => {});`;
+        navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: 'text/javascript' }))).catch(() => {});
+      }
+    })();
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+    document.getElementById('btnInstall').addEventListener('click', async () => {
+      if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; }
+      else { openModal('installModal'); }
+    });
+
+    // ---------- Data & State ----------
+    const STORAGE_KEY = 'xinghao_it_rt_v1';
+    const AVATAR_COLORS = [
+      'from-sky-500 to-blue-600',
+      'from-indigo-500 to-violet-600',
+      'from-emerald-500 to-teal-600',
+      'from-amber-500 to-orange-600',
+      'from-rose-500 to-pink-600',
+      'from-cyan-500 to-sky-600',
+      'from-fuchsia-500 to-purple-600'
+    ];
+
+    let state = {
+      theme: localStorage.getItem('xinghao_theme') || 'dark',
+      view: 'list',
+      filterMember: 'all',
+      members: [
+        { id: 'm1', name: 'Budi', role: 'Lead', color: AVATAR_COLORS[0] },
+        { id: 'm2', name: 'Siti', role: 'Frontend', color: AVATAR_COLORS[4] },
+        { id: 'm3', name: 'Andi', role: 'Backend', color: AVATAR_COLORS[2] },
+        { id: 'm4', name: 'Rina', role: 'UI/UX', color: AVATAR_COLORS[1] },
+        { id: 'm5', name: 'Dimas', role: 'QA', color: AVATAR_COLORS[3] }
+      ],
+      tasks: [
+        {
+          id: 't1',
+          title: 'Setup database Supabase Real-Time',
+          desc: 'Isi SUPABASE_URL & SUPABASE_ANON_KEY di bagian atas index.html agar seluruh tim tersinkron otomatis.',
+          status: 'todo',
+          priority: 'high',
+          due: new Date().toISOString().slice(0, 10),
+          assignees: ['m1', 'm3'],
+          subtasks: [
+            { id: 's1', text: 'Jalankan query SQL tabel tasks & members', done: false },
+            { id: 's2', text: 'Aktifkan Realtime replication', done: false }
+          ],
+          comments: []
+        }
+      ]
+    };
+
+    function updateSyncBadge(online) {
+      const badge = document.getElementById('syncBadge');
+      const hint = document.getElementById('footerHint');
+      if (online) {
+        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/25 flex items-center gap-1.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live Real-Time (${esc(activeRoom)})`;
+        hint.textContent = 'Terhubung ke Supabase Real-Time. Perubahan tugas otomatis muncul di semua HP anggota tim.';
+      } else {
+        badge.className = 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/25 flex items-center gap-1.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Mode Lokal`;
+      }
+    }
+
+    // ---------- Persistence Layer (Supabase Real-Time + Local Fallback) ----------
+    async function initData() {
+      if (!sb) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.tasks)) state.tasks = parsed.tasks;
+            if (Array.isArray(parsed.members)) state.members = parsed.members;
+          }
+        } catch {}
+        updateSyncBadge(false);
+        render();
+        return;
+      }
+
+      // Load dari Supabase
+      await fetchFromSupabase();
+      updateSyncBadge(true);
+
+      // Subscribe Real-Time changes
+      sb.channel(`room-${activeRoom}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `workspace_id=eq.${activeRoom}` }, () => fetchFromSupabase())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: `workspace_id=eq.${activeRoom}` }, () => fetchFromSupabase())
+        .subscribe();
+    }
+
+    async function fetchFromSupabase() {
+      const [{ data: memData }, { data: taskData }] = await Promise.all([
+        sb.from('members').select('*').eq('workspace_id', activeRoom).order('created_at', { ascending: true }),
+        sb.from('tasks').select('*').eq('workspace_id', activeRoom).order('created_at', { ascending: false })
+      ]);
+      if (memData) state.members = memData;
+      if (taskData) state.tasks = taskData;
+      render();
+      if (currentDetailTaskId) {
+        const exists = state.tasks.find(t => t.id === currentDetailTaskId);
+        if (exists) openDetail(currentDetailTaskId, true);
+      }
+    }
+
+    function saveLocalFallback() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tasks: state.tasks, members: state.members }));
+    }
+
+    async function upsertTask(task) {
+      if (sb) {
+        await sb.from('tasks').upsert({ ...task, workspace_id: activeRoom });
+      } else {
+        const idx = state.tasks.findIndex(t => t.id === task.id);
+        if (idx > -1) state.tasks[idx] = task;
+        else state.tasks.unshift(task);
+        saveLocalFallback();
+        render();
+      }
+    }
+
+    async function removeTaskRemote(id) {
+      if (sb) {
+        await sb.from('tasks').delete().eq('id', id).eq('workspace_id', activeRoom);
+      } else {
+        state.tasks = state.tasks.filter(t => t.id !== id);
+        saveLocalFallback();
+        render();
+      }
+    }
+
+    async function addMemberRemote(member) {
+      if (sb) {
+        await sb.from('members').insert({ ...member, workspace_id: activeRoom });
+      } else {
+        state.members.push(member);
+        saveLocalFallback();
+        renderTeamList();
+        render();
+      }
+    }
+
+    async function removeMemberRemote(id) {
+      if (sb) {
+        await sb.from('members').delete().eq('id', id).eq('workspace_id', activeRoom);
+      } else {
+        state.members = state.members.filter(m => m.id !== id);
+        state.tasks.forEach(t => t.assignees = (t.assignees || []).filter(aid => aid !== id));
+        saveLocalFallback();
+        renderTeamList();
+        render();
+      }
+    }
+
+    // ---------- Theme ----------
+    function applyTheme() {
+      const isDark = state.theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      const icon = isDark ? '☀️' : '🌙';
+      document.getElementById('themeIconMobile').textContent = icon;
+      document.getElementById('themeIconDesktop').textContent = icon;
+    }
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('xinghao_theme', state.theme);
+      applyTheme();
+    }
+    document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+    document.getElementById('themeToggleDesktop').addEventListener('click', toggleTheme);
+
+    // ---------- Helpers ----------
+    const uid = (p = 'id') => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const esc = (s = '') => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    const initials = (name = '') => name.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const getMember = (id) => state.members.find(m => m.id === id);
+
+    function priorityBadge(p) {
+      if (p === 'high') return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/25">High</span>`;
+      if (p === 'medium') return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">Medium</span>`;
+      return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Low</span>`;
+    }
+    function statusBadge(s) {
+      if (s === 'done') return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">Done</span>`;
+      if (s === 'in_progress') return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300">In Progress</span>`;
+      return `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-600 dark:text-slate-300">To Do</span>`;
+    }
+    function renderAvatarStack(ids = []) {
+      if (!ids || !ids.length) return `<span class="text-[11px] text-slate-400 italic">Belum ada tag</span>`;
+      const visible = ids.slice(0, 4).map(getMember).filter(Boolean);
+      const extra = ids.length - visible.length;
+      return `
+        <div class="flex items-center avatar-stack">
+          ${visible.map(m => `
+            <div title="${esc(m.name)}${m.role ? ' • ' + esc(m.role) : ''}" class="w-7 h-7 rounded-full bg-gradient-to-br ${m.color || AVATAR_COLORS[0]} text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white/80 dark:ring-slate-900 shadow-sm">
+              ${initials(m.name)}
+            </div>
+          `).join('')}
+          ${extra > 0 ? `<div class="w-7 h-7 rounded-full bg-slate-700 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white/80 dark:ring-slate-900">+${extra}</div>` : ''}
+        </div>
+      `;
+    }
+
+    // ---------- Modals ----------
+    let currentDetailTaskId = null;
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden'); el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden'); el.classList.remove('flex');
+      if (id === 'detailModal') currentDetailTaskId = null;
+    }
+
+    // ---------- Render ----------
+    function getFilteredTasks() {
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      const st = document.getElementById('filterStatus').value;
+      const pr = document.getElementById('filterPriority').value;
+      return state.tasks.filter(t => {
+        if (st !== 'all' && t.status !== st) return false;
+        if (pr !== 'all' && t.priority !== pr) return false;
+        const assignees = t.assignees || [];
+        if (state.filterMember !== 'all' && !assignees.includes(state.filterMember)) return false;
+        if (q) {
+          const memberNames = assignees.map(id => getMember(id)?.name || '').join(' ').toLowerCase();
+          if (!`${t.title} ${t.desc || ''} ${memberNames}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderKPIs() {
+      const total = state.tasks.length;
+      const done = state.tasks.filter(t => t.status === 'done').length;
+      const prog = state.tasks.filter(t => t.status === 'in_progress').length;
+      const high = state.tasks.filter(t => t.priority === 'high' && t.status !== 'done').length;
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiProgress').textContent = prog;
+      document.getElementById('kpiDone').textContent = done;
+      document.getElementById('kpiRate').textContent = `${total ? Math.round((done / total) * 100) : 0}%`;
+      document.getElementById('kpiHigh').textContent = high;
+      document.getElementById('teamCountBadge').textContent = state.members.length;
+    }
+
+    function renderMemberFilterBar() {
+      const bar = document.getElementById('memberFilterBar');
+      const allActive = state.filterMember === 'all';
+      bar.innerHTML = `
+        <button onclick="setMemberFilter('all')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition ${allActive ? 'bg-sky-500 text-white shadow' : 'glass-subtle text-slate-600 dark:text-slate-300 hover:bg-white/50 dark:hover:bg-white/10'}">Semua Tim</button>
+        ${state.members.map(m => {
+          const active = state.filterMember === m.id;
+          return `
+            <button onclick="setMemberFilter('${m.id}')" class="shrink-0 flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full text-xs font-medium transition ${active ? 'bg-sky-500 text-white shadow' : 'glass-subtle text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10'}">
+              <span class="w-5 h-5 rounded-full bg-gradient-to-br ${m.color || AVATAR_COLORS[0]} text-white text-[9px] font-bold flex items-center justify-center">${initials(m.name)}</span>
+              <span>${esc(m.name)}</span>
+            </button>
+          `;
+        }).join('')}
+      `;
+    }
+    window.setMemberFilter = (id) => { state.filterMember = id; render(); };
+
+    function taskCardHTML(t, compact = false) {
+      const subTotal = (t.subtasks || []).length;
+      const subDone = (t.subtasks || []).filter(s => s.done).length;
+      const pct = subTotal ? Math.round((subDone / subTotal) * 100) : 0;
+      const isDone = t.status === 'done';
+      return `
+        <div class="glass rounded-2xl p-4 hover:border-sky-400/50 transition group flex flex-col gap-3">
+          <div class="flex items-start gap-3">
+            <button onclick="toggleDone('${t.id}')" class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${isDone ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-400/60 hover:border-sky-400'}">
+              ${isDone ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </button>
+            <div class="flex-1 min-w-0 cursor-pointer" onclick="openDetail('${t.id}')">
+              <h3 class="text-sm font-semibold leading-snug ${isDone ? 'line-through text-slate-400 dark:text-slate-500' : ''}">${esc(t.title)}</h3>
+              ${t.desc && !compact ? `<p class="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">${esc(t.desc)}</p>` : ''}
+            </div>
+            <div class="shrink-0">${priorityBadge(t.priority)}</div>
+          </div>
+          ${subTotal ? `
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400"><span>Subtask</span><span>${subDone}/${subTotal} (${pct}%)</span></div>
+              <div class="h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all" style="width:${pct}%"></div></div>
+            </div>` : ''}
+          <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/40 dark:border-white/10">
+            <div class="flex items-center gap-2">${renderAvatarStack(t.assignees)}${!compact ? statusBadge(t.status) : ''}</div>
+            <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              ${t.due ? `<span>📅 ${t.due.slice(5)}</span>` : ''}
+              ${(t.comments || []).length ? `<span>💬 ${t.comments.length}</span>` : ''}
+              <button onclick="openEditTask('${t.id}')" class="p-1 rounded-lg hover:bg-white/40 dark:hover:bg-white/10">✏️</button>
+              <button onclick="deleteTask('${t.id}')" class="p-1 rounded-lg hover:bg-rose-500/20">🗑️</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      renderKPIs();
+      renderMemberFilterBar();
+      const btnList = document.getElementById('viewList');
+      const btnBoard = document.getElementById('viewBoard');
+      if (state.view === 'list') {
+        btnList.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-sky-500 text-white shadow-sm';
+        btnBoard.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10';
+      } else {
+        btnBoard.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-sky-500 text-white shadow-sm';
+        btnList.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-300 hover:bg-white/40 dark:hover:bg-white/10';
+      }
+      const tasks = getFilteredTasks();
+      const container = document.getElementById('taskContainer');
+      if (!tasks.length) {
+        container.innerHTML = `<div class="glass rounded-3xl p-12 text-center space-y-2"><div class="text-3xl">✨</div><p class="text-sm font-semibold">Tidak ada tugas yang cocok</p></div>`;
+        return;
+      }
+      if (state.view === 'list') {
+        container.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${tasks.map(t => taskCardHTML(t, false)).join('')}</div>`;
+      } else {
+        const cols = [
+          { key: 'todo', label: 'To Do', dot: 'bg-slate-400' },
+          { key: 'in_progress', label: 'In Progress', dot: 'bg-sky-400' },
+          { key: 'done', label: 'Done', dot: 'bg-emerald-400' }
+        ];
+        container.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">${cols.map(c => {
+          const items = tasks.filter(t => t.status === c.key);
+          return `<div class="glass rounded-2xl p-3.5 space-y-3"><div class="flex items-center justify-between px-1"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full ${c.dot}"></span><h3 class="text-xs font-bold uppercase tracking-wider">${c.label}</h3></div><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full glass-subtle">${items.length}</span></div><div class="space-y-3">${items.length ? items.map(t => taskCardHTML(t, true)).join('') : `<p class="text-[11px] text-slate-400 text-center py-6">Kosong</p>`}</div></div>`;
+        }).join('')}</div>`;
+      }
+    }
+
+    // ---------- Task CRUD ----------
+    let selectedAssignees = [];
+    function renderAssigneePicker() {
+      document.getElementById('assigneePicker').innerHTML = state.members.map(m => {
+        const active = selectedAssignees.includes(m.id);
+        return `<button type="button" onclick="toggleAssigneePick('${m.id}')" class="flex items-center gap-1.5 pl-1.5 pr-3 py-1.5 rounded-full text-xs font-medium border transition ${active ? 'bg-sky-500/20 border-sky-400 text-sky-600 dark:text-sky-200 ring-1 ring-sky-400/50' : 'glass-subtle border-transparent text-slate-600 dark:text-slate-300'}"><span class="w-5 h-5 rounded-full bg-gradient-to-br ${m.color || AVATAR_COLORS[0]} text-white text-[9px] font-bold flex items-center justify-center">${initials(m.name)}</span><span>${esc(m.name)}</span>${active ? '<span class="ml-0.5 text-[10px]">✓</span>' : ''}</button>`;
+      }).join('');
+    }
+    window.toggleAssigneePick = (id) => {
+      selectedAssignees = selectedAssignees.includes(id) ? selectedAssignees.filter(x => x !== id) : [...selectedAssignees, id];
+      renderAssigneePicker();
+    };
+    document.getElementById('btnNewTask').addEventListener('click', () => {
+      document.getElementById('taskModalTitle').textContent = 'Buat Tugas Baru';
+      document.getElementById('editTaskId').value = '';
+      document.getElementById('taskForm').reset();
+      selectedAssignees = [];
+      renderAssigneePicker();
+      openModal('taskModal');
+    });
+    window.openEditTask = (id) => {
+      const t = state.tasks.find(x => x.id === id); if (!t) return;
+      document.getElementById('taskModalTitle').textContent = 'Edit Tugas';
+      document.getElementById('editTaskId').value = t.id;
+      document.getElementById('taskTitle').value = t.title;
+      document.getElementById('taskDesc').value = t.desc || '';
+      document.getElementById('taskStatus').value = t.status;
+      document.getElementById('taskPriority').value = t.priority;
+      document.getElementById('taskDue').value = t.due || '';
+      selectedAssignees = [...(t.assignees || [])];
+      renderAssigneePicker();
+      openModal('taskModal');
+    };
+    document.getElementById('taskForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editTaskId').value;
+      const existing = state.tasks.find(t => t.id === id);
+      const task = {
+        id: id || uid('t'),
+        title: document.getElementById('taskTitle').value.trim(),
+        desc: document.getElementById('taskDesc').value.trim(),
+        status: document.getElementById('taskStatus').value,
+        priority: document.getElementById('taskPriority').value,
+        due: document.getElementById('taskDue').value || null,
+        assignees: [...selectedAssignees],
+        subtasks: existing?.subtasks || [],
+        comments: existing?.comments || []
+      };
+      closeModal('taskModal');
+      await upsertTask(task);
+    });
+    window.toggleDone = async (id) => {
+      const t = state.tasks.find(x => x.id === id); if (!t) return;
+      await upsertTask({ ...t, status: t.status === 'done' ? 'todo' : 'done' });
+    };
+    window.deleteTask = async (id) => {
+      if (!confirm('Hapus tugas ini?')) return;
+      await removeTaskRemote(id);
+    };
+
+    // ---------- Detail Modal ----------
+    window.openDetail = (id, keepOpen = false) => {
+      const t = state.tasks.find(x => x.id === id); if (!t) return;
+      currentDetailTaskId = id;
+      document.getElementById('detailModalContent').innerHTML = `
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 mb-1.5">${statusBadge(t.status)} ${priorityBadge(t.priority)}${t.due ? `<span class="text-[11px] text-slate-500 dark:text-slate-400">📅 ${t.due}</span>` : ''}</div>
+            <h2 class="text-base font-bold">${esc(t.title)}</h2>
+          </div>
+          <button onclick="closeModal('detailModal')" class="glass-subtle p-1.5 rounded-xl">✕</button>
+        </div>
+        ${t.desc ? `<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${esc(t.desc)}</p>` : ''}
+        <div class="space-y-2.5 pt-2 border-t border-slate-200/40 dark:border-white/10">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Checklist / Subtasks</p>
+          <div class="space-y-1.5">${(t.subtasks || []).map(s => `<label class="flex items-center gap-2.5 glass-subtle rounded-xl px-3 py-2 cursor-pointer text-xs"><input type="checkbox" ${s.done ? 'checked' : ''} onchange="toggleSubtask('${t.id}','${s.id}')" class="rounded accent-sky-500" /><span class="flex-1 ${s.done ? 'line-through text-slate-400' : ''}">${esc(s.text)}</span><button type="button" onclick="deleteSubtask('${t.id}','${s.id}')" class="text-slate-400 hover:text-rose-400">✕</button></label>`).join('') || `<p class="text-xs text-slate-400 italic">Belum ada subtask.</p>`}</div>
+          <form onsubmit="addSubtask(event, '${t.id}')" class="flex gap-2"><input id="newSubtaskInput" required type="text" placeholder="Tambah subtask..." class="flex-1 glass-subtle rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/50" /><button class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500 text-white">+</button></form>
+        </div>
+        <div class="space-y-2.5 pt-2 border-t border-slate-200/40 dark:border-white/10">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Komentar</p>
+          <div class="space-y-2 max-h-40 overflow-y-auto pr-1">${(t.comments || []).map(c => `<div class="glass-subtle rounded-xl p-2.5 text-xs space-y-0.5"><div class="flex items-center justify-between text-[11px]"><strong class="text-sky-600 dark:text-sky-300">${esc(c.author)}</strong><span class="text-slate-400">${esc(c.time)}</span></div><p>${esc(c.text)}</p></div>`).join('') || `<p class="text-xs text-slate-400 italic">Belum ada komentar.</p>`}</div>
+          <form onsubmit="addComment(event, '${t.id}')" class="flex gap-2"><input id="newCommentInput" required type="text" placeholder="Tulis catatan progres..." class="flex-1 glass-subtle rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/50" /><button class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500 text-white">Kirim</button></form>
+        </div>
+      `;
+      if (!keepOpen) openModal('detailModal');
+    };
+    window.addSubtask = async (e, tid) => {
+      e.preventDefault(); const t = state.tasks.find(x => x.id === tid); const val = document.getElementById('newSubtaskInput').value.trim(); if (!t || !val) return;
+      await upsertTask({ ...t, subtasks: [...(t.subtasks || []), { id: uid('s'), text: val, done: false }] });
+      if (!sb) openDetail(tid, true);
+    };
+    window.toggleSubtask = async (tid, sid) => {
+      const t = state.tasks.find(x => x.id === tid); if (!t) return;
+      await upsertTask({ ...t, subtasks: (t.subtasks || []).map(s => s.id === sid ? { ...s, done: !s.done } : s) });
+      if (!sb) openDetail(tid, true);
+    };
+    window.deleteSubtask = async (tid, sid) => {
+      const t = state.tasks.find(x => x.id === tid); if (!t) return;
+      await upsertTask({ ...t, subtasks: (t.subtasks || []).filter(s => s.id !== sid) });
+      if (!sb) openDetail(tid, true);
+    };
+    window.addComment = async (e, tid) => {
+      e.preventDefault(); const t = state.tasks.find(x => x.id === tid); const val = document.getElementById('newCommentInput').value.trim(); if (!t || !val) return;
+      const comment = { id: uid('c'), author: 'Xinghao Team', text: val, time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
+      await upsertTask({ ...t, comments: [...(t.comments || []), comment] });
+      if (!sb) openDetail(tid, true);
+    };
+
+    // ---------- Team & Invite ----------
+    function renderTeamList() {
+      document.getElementById('teamList').innerHTML = state.members.map(m => `
+        <div class="glass-subtle rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-br ${m.color || AVATAR_COLORS[0]} text-white text-xs font-bold flex items-center justify-center">${initials(m.name)}</div>
+            <div><p class="text-xs font-semibold">${esc(m.name)}</p><p class="text-[11px] text-slate-500 dark:text-slate-400">${esc(m.role || 'Member')}</p></div>
+          </div>
+          <button onclick="removeMember('${m.id}')" class="text-xs text-rose-500 hover:bg-rose-500/15 px-2 py-1 rounded-lg">Hapus</button>
+        </div>
+      `).join('');
+    }
+    document.getElementById('btnTeam').addEventListener('click', () => { renderTeamList(); openModal('teamModal'); });
+    document.getElementById('addMemberForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newMemberName').value.trim();
+      const role = document.getElementById('newMemberRole').value.trim();
+      if (!name) return;
+      e.target.reset();
+      await addMemberRemote({ id: uid('m'), name, role: role || 'Member', color: AVATAR_COLORS[state.members.length % AVATAR_COLORS.length] });
+    });
+    window.removeMember = async (id) => { await removeMemberRemote(id); };
+
+    document.getElementById('btnInvite').addEventListener('click', () => {
+      const url = new URL(location.href);
+      url.searchParams.set('room', activeRoom);
+      document.getElementById('inviteUrlInput').value = url.toString();
+      openModal('inviteModal');
+    });
+    document.getElementById('btnCopyInvite').addEventListener('click', () => {
+      const inp = document.getElementById('inviteUrlInput');
+      inp.select();
+      navigator.clipboard?.writeText(inp.value);
+      document.getElementById('btnCopyInvite').textContent = 'Copied!';
+      setTimeout(() => document.getElementById('btnCopyInvite').textContent = 'Copy', 1500);
+    });
+
+    // ---------- Toolbar Events ----------
+    document.getElementById('searchInput').addEventListener('input', render);
+    document.getElementById('filterStatus').addEventListener('change', render);
+    document.getElementById('filterPriority').addEventListener('change', render);
+    document.getElementById('viewList').addEventListener('click', () => { state.view = 'list'; render(); });
+    document.getElementById('viewBoard').addEventListener('click', () => { state.view = 'board'; render(); });
+
+    applyTheme();
+    initData();
+  </script>
+</body>
+</html>
